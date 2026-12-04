@@ -16,7 +16,7 @@
     delete window.__ENC;
     document.documentElement.classList.remove('locked');
     const g = $('#gate'); if (g) g.remove();
-    const s = document.createElement('script'); s.src = 'app.js?v=5'; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=7'; document.body.appendChild(s);
   }
   const form = $('#gate-form'), input = $('#gate-pw'), msg = $('#gate-msg'), btn = $('#gate-btn');
   async function submit(pw, remember, silent) {

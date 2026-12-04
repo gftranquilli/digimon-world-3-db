@@ -20,7 +20,7 @@ const RES = ['Poison', 'Paralyze', 'Confuse', 'Sleep', 'KO'];
 const BASE = ['HP', 'MP', 'Strength', 'Defense', 'Spirit', 'Wisdom', 'Speed', 'Charisma'];
 const CALC_STATS = ['Power', 'Defense', 'Spirit', 'Wisdom', 'Speed', 'Fire', 'Water', 'Ice', 'Wind', 'Thunder', 'Machine', 'Dark'];
 const TYPE_PT = t => t.replace('Physical', 'Físico').replace('Magical', 'Mágico').replace('Support', 'Suporte').replace('Heal', 'Cura')
-  .replace(/effective against (\w+) type Digimon/i, (m, a) => 'forte contra ' + a.toLowerCase());
+  .replace(/effective against (\w+) type Digimon/i, (m, a) => 'forte contra ' + ({ BIRD: 'ave', INSECT: 'inseto', MARINE: 'marinho', DINOSAUR: 'dinossauro', DRAGON: 'dragão', GHOUL: 'morto-vivo', EVIL: 'maligno', MACHINE: 'máquina' }[a.toUpperCase()] || a.toLowerCase())).replace('Set Field', 'Altera o campo');
 
 /* ---------- ui helpers ---------- */
 const nameOf = id => byId[id] ? byId[id].name : id;
@@ -255,7 +255,8 @@ function digimon(id) {
 /* --- DNA DV --- */
 function dnadv(sel) {
   const card = d => `<div class="card" id="dv-${d.id}"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${d.digimonId ? `<a href="${href(d.digimonId)}">${pic(d.id, 'lg', d.image)}</a>` : pic(d.id, 'lg', d.image)}
-    <div style="flex:1;min-width:200px"><div class="eyebrow">Técnica DNA DV</div><h3 style="font-size:26px;margin-bottom:10px">${esc(d.name)}</h3>
+    <div style="flex:1;min-width:200px"><div class="eyebrow">Técnica DNA DV</div><h3 style="font-size:26px;margin-bottom:${d.digimonId && nameOf(d.digimonId).replace(/[^a-z0-9]/gi, '').toLowerCase() !== d.name.replace(/[^a-z0-9]/gi, '').toLowerCase() ? '4px' : '10px'}">${esc(d.name)}</h3>
+    ${d.digimonId && nameOf(d.digimonId).replace(/[^a-z0-9]/gi, '').toLowerCase() !== d.name.replace(/[^a-z0-9]/gi, '').toLowerCase() ? `<p class="muted small" style="margin:0 0 10px">Técnica de <a href="${href(d.digimonId)}">${esc(nameOf(d.digimonId))}</a></p>` : ''}
     ${d.combos.map(c => `<div class="chips" style="margin-bottom:6px">${c.map((x, i) => `${i ? '<span class="muted" style="align-self:center">+</span>' : ''}<a class="chip" style="padding:5px 12px 5px 5px" href="${href(x)}">${pic(x, 'xs')}${esc(nameOf(x))}</a>`).join('')}</div>`).join('')}</div></div>
     <div class="kv" style="margin-top:16px">
       <div><span>Tipo</span><b>${esc(TYPE_PT(d.type))}</b></div><div><span>Custo MP</span><b>${d.mp}</b></div><div><span>Precisão</span><b>${d.accuracy}</b></div><div><span>Poder</span><b>${d.power}</b></div>
