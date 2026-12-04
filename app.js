@@ -69,6 +69,7 @@ function home() {
     ['Rookies', 'Database dos rookies', 'Atributos, crescimento, técnica inicial e Blast Digivolutions.', '#/rookies', 'agumon'],
     ['Digivoluídos', 'Database dos digivoluídos', '44 formas com bônus, resistências e todas as técnicas.', '#/digimon', 'metalgarurumon'],
     ['DNA DV', 'Técnicas DNA DV', 'Quais Digimon combinar e o que cada técnica faz.', '#/dnadv', 'omnimon'],
+    ['Bestiário', 'Bestiário de inimigos', 'Atributos, drops, locais e ataques de todos os Digimon inimigos, Cardmon, Seabeds e Circuit Boards.', '#/bestiary', 'myotismon'],
     ['EXP', 'Tabela de EXP', 'EXP necessária por nível, para cada rookie.', '#/exp', 'patamon'],
     ['Calculadora', 'Calculadora de evolução', 'Informe seus atributos e descubra para onde vai evoluir — ou o que falta.', '#/calc', 'rosemon'],
   ];
@@ -400,6 +401,214 @@ function renderCalcRes() {
   const c = $('#tclear'); if (c) c.onclick = () => { s.target = ''; saveCalc(); renderCalcRes(); };
 }
 
+/* ---------- Bestiary ---------- */
+const B = window.DW3B;
+const MON = B.monsters;
+const monById = {}; MON.forEach(m => monById[m.id] = m);
+const SERVER = { asuka: 'Asuka', amaterasu: 'Amaterasu' };
+const B5 = ['STR', 'DEF', 'SPR', 'WIS', 'SPD'];
+const B5PT = { STR: 'Força', DEF: 'Defesa', SPR: 'Espírito', WIS: 'Sabedoria', SPD: 'Velocidade' };
+const BEL = ['FIRE', 'WATER', 'ICE', 'WIND', 'THUNDER', 'MACHINE', 'DARK'];
+const mpic = (m, size = 'md') => `<span class="pic ${size}"><img src="${m.image}" alt="${esc(m.name)}" loading="lazy"></span>`;
+const monTags = m => {
+  const t = [];
+  if (m.boss) t.push('<span class="chip stat">Boss</span>');
+  if (m.tamerOnly) t.push('<span class="chip">Somente Tamer</span>');
+  if (m.variantRaw) t.push(`<span class="chip">Versão ${esc(m.variantRaw)}*</span>`);
+  if (m.label) t.push(`<span class="chip">${esc(m.label)}</span>`);
+  return t.join('');
+};
+const expText = v => v == null ? '—' : fmt(v);
+const scaleRows = (obj, keys, labels, color) => keys.map(k => `<div class="stat-row" ${color ? `style="--c:var(--${k.toLowerCase()})"` : ''}><span class="n">${labels[k] || pt(k[0] + k.slice(1).toLowerCase())}</span><div class="bar"><i style="width:${(obj[k] / 5) * 100}%"></i></div><span class="v">${obj[k]}<small>/5</small></span></div>`).join('');
+const ELPT = { FIRE: 'Fogo', WATER: 'Água', ICE: 'Gelo', WIND: 'Vento', THUNDER: 'Trovão', MACHINE: 'Máquina', DARK: 'Trevas' };
+const techInfo = info => {
+  if (!info) return '';
+  const m = info.match(/^(Magic|Magical|Physical)(?:-(\w+))?\s*(?:,\s*(.*))?$/);
+  if (!m) return `<span class="chip">${esc(info)}</span>`;
+  const el = m[2] && ELPT[m[2].toUpperCase()] ? `<span class="chip ${elClass(m[2])}">${ELPT[m[2].toUpperCase()]}</span>` : '';
+  return `<span class="chip">${m[1] === 'Physical' ? 'Físico' : 'Mágico'}</span>${el}${m[3] ? `<span class="chip">${esc(m[3])}</span>` : ''}`;
+};
+const BTABS = [['', 'Digimon'], ['cardmon', 'Cardmon'], ['stats', 'Atributos'], ['dvexp', 'DV EXP'], ['spots', 'Pesca e árvores'], ['seabeds', 'Seabeds'], ['circuit', 'Circuit Boards'], ['about', 'Sobre']];
+const btabs = cur => `<div class="seg-scroll" style="margin-bottom:22px"><div class="seg">${BTABS.map(([k, l]) => `<a href="#/bestiary${k ? '/tab/' + k : ''}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</div></div>`;
+
+function bestiary(tab, extra) {
+  if (tab === 'tab') tab = extra;
+  else if (tab && tab !== 'tab') return bestiaryDetail(tab);
+  const T = {
+    cardmon: bCardmon, stats: bStats, dvexp: bDvexp, spots: bSpots, seabeds: bSeabeds, circuit: bCircuit, about: bAbout,
+  }[tab || ''] || bList;
+  const p = T();
+  return { html: `${head('Bestiário', 'Bestiário', 'Todos os Digimon inimigos: atributos, recompensas, drops, locais e ataques — mais Cardmon, DV EXP, Seabeds e Circuit Boards.')}${btabs(tab || '')}${p.html}`, mount: p.mount };
+}
+const bState = Object.assign({ q: '', server: '', kind: '', sort: 'name' }, store.get('bestiary', {}));
+function bList() {
+  return { html: `
+    <div class="toolbar">
+      <input type="search" id="bq" placeholder="Buscar por nome, local ou drop…" value="${esc(bState.q)}" aria-label="Buscar">
+      <select id="bsv" style="max-width:170px"><option value="">Todos os servidores</option><option value="asuka">Asuka</option><option value="amaterasu">Amaterasu</option></select>
+      <select id="bk" style="max-width:170px"><option value="">Todos os tipos</option><option value="wild">Selvagens</option><option value="boss">Bosses</option><option value="tamer">Somente Tamer</option></select>
+      <select id="bs" style="max-width:170px"><option value="name">Ordem alfabética</option><option value="exp">Maior EXP</option><option value="bit">Maior BIT</option></select>
+    </div>
+    <div class="muted small" id="bcount" style="margin:-6px 0 14px"></div>
+    <div class="grid g-auto" id="bgrid"></div>`,
+  mount() {
+    $('#bsv').value = bState.server; $('#bk').value = bState.kind; $('#bs').value = bState.sort;
+    const draw = () => {
+      const q = bState.q.trim().toLowerCase();
+      let list = MON.filter(m => (!bState.server || m.server === bState.server)
+        && (!bState.kind || (bState.kind === 'boss' ? m.boss : bState.kind === 'tamer' ? m.tamerOnly : !m.boss && !m.tamerOnly))
+        && (!q || [m.name, m.label || '', ...m.locations, ...m.fishing, ...m.kicking, ...m.drops].join(' ').toLowerCase().includes(q)));
+      const s = bState.sort;
+      list = [...list].sort((a, b) => s === 'name' ? a.name.localeCompare(b.name) || a.server.localeCompare(b.server) : ((b[s] ?? -1) - (a[s] ?? -1)) || a.name.localeCompare(b.name));
+      $('#bcount').textContent = `${list.length} de ${MON.length} entradas`;
+      $('#bgrid').innerHTML = list.map(m => `<a class="card tile" href="#/bestiary/${m.id}">${mpic(m, 'lg')}<b>${esc(m.name)}</b><span class="chips" style="justify-content:center">${monTags(m)}<span class="chip">${SERVER[m.server]}</span></span><span class="m">EXP ${expText(m.exp)} · BIT ${expText(m.bit)}</span></a>`).join('') || '<div class="empty">Nada encontrado.</div>';
+    };
+    const upd = () => { store.set('bestiary', bState); draw(); };
+    $('#bq').oninput = e => { bState.q = e.target.value; upd(); };
+    $('#bsv').onchange = e => { bState.server = e.target.value; upd(); };
+    $('#bk').onchange = e => { bState.kind = e.target.value; upd(); };
+    $('#bs').onchange = e => { bState.sort = e.target.value; upd(); };
+    draw();
+  } };
+}
+function bestiaryDetail(id) {
+  const m = monById[id];
+  if (!m) return notFound();
+  const key = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const dw3 = [...ROOK, ...EVO].find(x => key(x.name) === key(m.name));
+  const others = MON.filter(x => x.name === m.name && x.id !== m.id);
+  const locList = (arr, title) => arr.length ? `<div class="muted small" style="margin:10px 0 6px">${title}</div><div class="rows">${arr.map(l => `<div class="row" style="padding:8px 0">${esc(l)}</div>`).join('')}</div>` : '';
+  return { html: `
+    <a class="back" href="#/bestiary">‹ Bestiário</a>
+    <div class="hero">${mpic(m, 'xl')}<div class="meta"><div class="eyebrow">${SERVER[m.server]} Server</div><h1 class="title">${esc(m.name)}</h1>
+      <div class="chips" style="margin-top:12px">${monTags(m)}</div>
+      ${dw3 ? `<div class="chips" style="margin-top:16px"><a class="btn ghost" href="${href(dw3.id)}">Ver ficha no jogo (${esc(dw3.name)})</a></div>` : ''}</div></div>
+    <div class="grid g-2" style="margin-top:20px">
+      <div class="card"><h3 style="font-size:19px;margin-bottom:4px">Atributos</h3><div class="muted small" style="margin-bottom:8px">Escala de 1 a 5</div>${scaleRows(m.stats, B5, B5PT)}</div>
+      <div class="card"><h3 style="font-size:19px;margin-bottom:4px">Resistências elementais</h3><div class="muted small" style="margin-bottom:8px">Quanto menor, mais dano o elemento causa</div>${scaleRows(m.stats, BEL, ELPT, true)}</div>
+    </div>
+    <div class="grid g-2" style="margin-top:16px">
+      <div class="card"><h3 style="font-size:19px;margin-bottom:10px">Recompensas</h3>
+        <div class="kv"><div><span>EXP</span><b>${expText(m.exp)}</b></div><div><span>BIT</span><b>${expText(m.bit)}</b></div></div>
+        ${m.expRaw.length > 1 ? `<div class="muted small" style="margin-top:10px">${m.expRaw.map(esc).join('<br>')}</div>` : ''}
+        <div class="muted small" style="margin:14px 0 6px">Drops</div>
+        <div class="chips">${m.drops.map(d => `<span class="chip ${/^none$/i.test(d) || /^unknown$/i.test(d) ? '' : 'stat'}">${esc(d)}</span>`).join('') || '—'}</div></div>
+      <div class="card"><h3 style="font-size:19px;margin-bottom:4px">Onde encontrar</h3>
+        ${locList(m.locations, 'Locais')}${locList(m.fishing, 'Pescando')}${locList(m.kicking, 'Chutando árvores')}</div>
+    </div>
+    <h2 class="sub">Ataques</h2>
+    <div class="grid g-2">
+      <div class="tech"><h4>Ataque comum</h4><p>${esc(m.attack)}</p>${m.attackElement ? `<div class="chips">${elChipName(m.attackElement)}</div>` : ''}</div>
+      ${m.techs.length ? m.techs.map(t => `<div class="tech"><h4>${esc(t.name)}</h4><p class="chips" style="margin:0">${techInfo(t.info) || '<span class="muted">Sem detalhes</span>'}</p></div>`).join('') : '<div class="tech"><h4>Técnicas</h4><p>Nenhuma.</p></div>'}
+    </div>
+    ${m.techsRaw && /Galacticmon \(Head\)/.test(m.techsRaw) ? `<div class="card" style="margin-top:12px">${esc(m.techsRaw)}</div>` : ''}
+    ${m.notes.length ? `<h2 class="sub">Observações</h2><div class="card">${m.notes.map(n => `<p style="margin:0 0 6px">${esc(n)}</p>`).join('')}</div>` : ''}
+    ${others.length ? `<h2 class="sub">Outras versões e servidores</h2><div class="grid g-auto">${others.map(o => `<a class="card tile" href="#/bestiary/${o.id}">${mpic(o, 'md')}<b>${esc(o.name)}</b><span class="chips" style="justify-content:center">${monTags(o)}<span class="chip">${SERVER[o.server]}</span></span></a>`).join('')}</div>` : ''}` };
+}
+const elChipName = e => `<span class="chip ${elClass(e)}">${pt(e[0].toUpperCase() + e.slice(1))}</span>`;
+function bCardmon() {
+  const c = B.cardmon;
+  return { html: `
+    <div class="hero" style="margin-bottom:12px"><span class="pic xl"><img src="images/placeholder.svg" alt="Cardmon"></span><div class="meta"><h2 class="title" style="font-size:36px">Cardmon</h2>
+    <p class="lede" style="font-size:17px">Inimigos obtidos chutando árvores ou pescando. Todos os tipos (Comum, Incomum, Raro e Especial) têm os mesmos atributos e o mesmo ataque. ${B.cardmon.intro.length ? '' : ''}</p></div></div>
+    <div class="grid g-2" style="margin-top:12px">
+      <div class="card"><h3 style="font-size:19px;margin-bottom:4px">Atributos</h3><div class="muted small" style="margin-bottom:8px">Escala de 1 a 5</div>${scaleRows(c.stats, B5, B5PT)}</div>
+      <div class="card"><h3 style="font-size:19px;margin-bottom:4px">Resistências elementais</h3><div class="muted small" style="margin-bottom:8px">Quanto menor, mais dano o elemento causa</div>${scaleRows(c.stats, BEL, ELPT, true)}</div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3 style="font-size:19px;margin-bottom:8px">Ataque (original)</h3><p style="margin:0">${esc(c.attack)}</p>
+      <p class="muted small" style="margin:10px 0 0">Resumo: sem elemento; amaldiçoa, reduzindo de um a três atributos do rookie (Força, Defesa ou Velocidade) por três a cinco batalhas, de 1 a 20 pontos por vez. Sem técnicas.</p></div>
+    <h2 class="sub">EXP e BIT</h2>
+    <div class="table-wrap" style="max-height:none"><table><thead><tr><th style="text-align:left;position:static">Cardmon</th><th>EXP</th><th>BIT</th></tr></thead><tbody>${c.rewards.map(r => `<tr><td style="text-align:left;position:static;font-weight:500">${esc(r.name)}</td><td>${fmt(r.exp)}</td><td>${fmt(r.bit)}</td></tr>`).join('')}</tbody></table></div>
+    <h2 class="sub">Onde e o que dropam</h2>
+    <div class="grid g-2">${c.regions.map(r => `<div class="card"><h3 style="font-size:18px;margin-bottom:8px">${r.location.map(esc).join(' · ')}</h3>${r.rows.map(x => `<div class="row" style="padding:8px 0"><span class="chip ${x.method === 'Fishing' ? 'el el-water' : 'el el-wind'}">${x.method === 'Fishing' ? 'Pescando' : 'Chutando árvores'}</span><div class="grow">${esc(x.kind)}</div><span class="chip stat">${esc(x.drops)}</span></div>`).join('')}${r.notes.map(n => `<div class="muted small" style="margin-top:8px">${esc(n)}</div>`).join('')}</div>`).join('')}</div>` };
+}
+function bStats() {
+  const pt_ = {
+    STR: ['Força (STR)', 'Quanto menor, menos dano físico o inimigo causa em você. Quanto maior, mais dano físico ele causa.'],
+    DEF: ['Defesa (DEF)', 'Quanto menor, mais dano físico você causa ao inimigo. Quanto maior, menos dano físico você causa.'],
+    SPR: ['Espírito (SPR)', 'Quanto menor, menos dano mágico o inimigo causa em você. Quanto maior, mais dano mágico ele causa.'],
+    WIS: ['Sabedoria (WIS)', 'Quanto menor, mais fácil acertar o inimigo com ataques mágicos e menos provável que ele acerte os dele. Quanto maior, mais difícil acertá-lo e mais fácil ele acertar você.'],
+    SPD: ['Velocidade (SPD)', 'Quanto menor, mais fácil acertar o inimigo com ataques físicos e menos provável que ele acerte você. Quanto maior, mais difícil acertá-lo e mais provável que ele acerte você. Também controla se o inimigo age uma ou duas vezes seguidas (menor: uma; maior: duas). No primeiro turno ninguém age duas vezes: quem tiver mais velocidade começa, mas é sempre um golpe para cada. Agir duas vezes seguidas só acontece depois do primeiro turno.'],
+    EL: ['Elementos (Fogo, Água, Gelo, Vento, Trovão, Máquina e Trevas)', 'É a resistência do inimigo àquele elemento: quanto menor o número, mais dano você causa com ele. O dano depende da resistência e do atributo principal: um golpe físico de fogo é afetado pela Resistência a Fogo, Defesa e Velocidade; um golpe mágico de fogo, pela Resistência a Fogo e pela Sabedoria.'],
+  };
+  const keys = Object.keys(B.statExplain);
+  return { html: `<div class="grid g-2">${Object.entries(pt_).map(([k, [t, d]], i) => `<div class="card"><h3 style="font-size:19px;margin-bottom:8px">${t}</h3><p style="margin:0">${d}</p><details style="margin-top:10px"><summary class="muted small" style="cursor:pointer">Texto original</summary><p class="small muted" style="margin:8px 0 0">${esc(B.statExplain[keys[i]] || '')}</p></details></div>`).join('')}</div>` };
+}
+function bDvexp() {
+  const dv = B.dvexp;
+  const perText = r => r.from === 1 && r.to === 99 ? `Níveis 1–99: ${r.per} DV EXP por nível` : `Níveis ${r.from}–${r.to}: ${r.per} DV EXP por nível`;
+  const find = n => { const k = n.toLowerCase().replace(/[^a-z0-9]/g, ''); return [...EVO].find(e => e.name.toLowerCase().replace(/[^a-z0-9]/g, '') === k || (k === 'guardiangemon' && e.id === 'guardiangemon') || (k === 'bkwargreymon' && false)) || null; };
+  const alias = { blackwargreymon: 'bk-wargreymon', imperialdramonfightermode: 'imperialdramon-fm', imperialdramonpaladinmode: 'imperialdramon-pm' };
+  const chipFor = n => { const k = n.toLowerCase().replace(/[^a-z0-9]/g, ''); const e = find(n) || byId[alias[k]]; return e ? `<a class="chip" href="${href(e.id)}">${pic(e.id, 'xs')}${esc(n)}</a>` : `<span class="chip">${esc(n)}</span>`; };
+  return { html: `
+    <div class="card" style="margin-bottom:16px"><h3 style="font-size:20px;margin-bottom:8px">O que é o DV EXP</h3>
+      <ul style="margin:0;padding-left:20px;display:grid;gap:6px">
+        <li>É uma EXP oculta, separada da EXP normal, atribuída a cada forma digivoluída. Ela faz o <b>nível da digivolução</b> subir.</li>
+        <li>Cada inimigo derrotado rende DV EXP, sempre menos que a EXP normal. O mínimo é 1 e o máximo parece ser 10 por luta.</li>
+        <li>Se várias formas lutam contra o mesmo inimigo, o DV EXP é dividido entre elas, como na EXP normal.</li>
+        <li>O valor <b>depende do nível do rookie</b>: quanto mais alto o rookie, menos DV EXP os inimigos fracos dão.</li>
+        <li>O DV EXP é um valor único por forma, que se acumula: nada é desperdiçado ao subir de nível.</li>
+        <li>Valores do início do jogo: Kunemon e Tapirmon dão 1; Dokugumon dá 5.</li>
+      </ul></div>
+    <h2 class="sub" style="margin-top:28px">Níveis por forma (tiers)</h2>
+    <div class="grid g-2">${dv.tiers.map(t => `<div class="card"><div class="eyebrow">Tier ${t.tier}</div><h3 style="font-size:22px;margin-bottom:6px">${fmt(t.total)} DV EXP no total</h3><div class="muted small" style="margin-bottom:12px">${t.ranges.map(perText).join('<br>')}</div><div class="chips">${t.digimon.map(chipFor).join('')}</div></div>`).join('')}</div>
+    <h2 class="sub">Exemplos medidos</h2>
+    <div class="card"><div class="rows">
+      <div class="row"><b>Tortomon</b><span class="muted">145 EXP · 290 BIT</span><div class="grow"></div><span>10 DV EXP até o nível 29; nunca menos de 5</span></div>
+      <div class="row"><b>Numemon</b><span class="muted">222 EXP · 660 BIT</span><div class="grow"></div><span>menos de 10 já a partir do nível 25</span></div>
+      <div class="row"><b>Numemon (marrom)</b><span class="muted">299 EXP · 770 BIT</span><div class="grow"></div><span>10 até o nível 39; 7 no nível 99</span></div>
+      <div class="row"><b>Numemon (azul-claro)</b><span class="muted">399 EXP · 1.110 BIT</span><div class="grow"></div><span>10 até o nível 44; 8 no nível 99</span></div>
+      <div class="row"><b>Ebidramon (rosa)</b><span class="muted">240 EXP · 480 BIT</span><div class="grow"></div><span>10 até o nível 48; 9 no nível 99</span></div>
+      <div class="row"><b>Scorpiomon (preto)</b><span class="muted">272 EXP · 510 BIT</span><div class="grow"></div><span>10 mesmo no nível 99 (foge; dropa TP Chip 5)</span></div>
+    </div></div>
+    <h2 class="sub">Quantas lutas para subir de nível</h2>
+    <p class="muted" style="margin-top:-6px">Treinando no mesmo inimigo, sem trocar o nível do rookie. “(1)” indica subida de nível.</p>
+    <div class="table-wrap" style="max-height:none"><table><thead><tr><th style="position:static">DV EXP/luta</th><th style="text-align:left">Sequência de DV EXP acumulado</th><th>Em 10 lutas</th></tr></thead><tbody>${dv.chart.map(r => `<tr><td style="position:static">${r.gain}</td><td style="text-align:left;white-space:normal">${esc(r.seq)}</td><td>${r.gain} níveis</td></tr>`).join('')}</tbody></table></div>
+    <h2 class="sub">Texto original (em inglês)</h2>
+    <details class="card"><summary style="cursor:pointer;font-weight:600">Abrir as postagens originais de Rob01m e TheFulgorah</summary>
+      ${dv.posts.map(p => `<div style="margin-top:16px"><div class="eyebrow">${esc(p.author)}</div>${p.paras.map(x => `<p style="margin:0 0 8px">${esc(x)}</p>`).join('')}</div>`).join('')}</details>` };
+}
+function bSpots() {
+  return { html: `<p class="muted" style="margin-top:-8px;margin-bottom:16px">Locais onde chutar árvores ou pescar para encontrar Cardmon. Os nomes valem tanto para o servidor Asuka quanto para o Amaterasu.</p>
+    <div class="grid g-2">${B.cardSpots.map(s => `<div class="card"><h3 style="font-size:19px;margin-bottom:10px">${esc(s.sector.replace('Amterasu', 'Amaterasu'))}</h3>
+      <div class="muted small">Árvores</div><p style="margin:2px 0 12px">${esc(s.tree)}</p>
+      <div class="muted small">Pesca</div><p style="margin:2px 0 0">${esc(s.fish)}</p>${s.note ? `<p class="muted small" style="margin:12px 0 0">${esc(s.note)}</p>` : ''}</div>`).join('')}</div>` };
+}
+function bSeabeds() {
+  return { html: `<p class="muted" style="margin-top:-8px;margin-bottom:16px">Seabeds 01 a 09 ficam no servidor Asuka; 11 a 19, no Amaterasu. Cada par liga os mapas abaixo.</p>
+    <div class="grid g-2">${B.seabeds.rows.map(s => `<div class="card"><h3 style="font-size:19px;margin-bottom:8px">Seabeds ${s.a} e ${s.b}</h3><div class="rows">${s.links.map(l => `<div class="row" style="padding:8px 0">${esc(l)}</div>`).join('')}</div></div>`).join('')}</div>` };
+}
+function bCircuit() {
+  return { html: `<p class="muted" style="margin-top:-8px;margin-bottom:12px">Circuit Boards ligam os servidores Asuka e Amaterasu; uma placa pode ter vários buracos. As direções seguem o mapa do jogo (norte, leste, sul, oeste).</p>
+    <div class="toolbar"><input type="search" id="cq" placeholder="Filtrar por mapa, ex.: Kulon Mine" aria-label="Filtrar"></div>
+    <div class="grid g-2" id="cgrid"></div>
+    <div class="muted small" style="margin-top:14px">* Inacessível a pé &nbsp;·&nbsp; ** Acessível apenas pulando de penhascos</div>`,
+  mount() {
+    const draw = () => {
+      const q = $('#cq').value.trim().toLowerCase();
+      const list = B.circuit.boards.filter(b => !q || b.holes.join(' ').toLowerCase().includes(q) || ('circuit board ' + b.n).includes(q));
+      $('#cgrid').innerHTML = list.map(b => `<div class="card"><h3 style="font-size:19px;margin-bottom:8px">Circuit Board ${b.n}</h3><div class="rows">${b.holes.map(h => `<div class="row" style="padding:8px 0">${esc(h)}</div>`).join('')}</div>${b.notes.map(n => `<div class="muted small" style="margin-top:8px">${esc(n)}</div>`).join('')}</div>`).join('') || '<div class="empty">Nada encontrado.</div>';
+    };
+    $('#cq').oninput = draw; draw();
+  } };
+}
+function bAbout() {
+  const m = B.meta;
+  return { html: `
+    <div class="card"><h3 style="font-size:20px;margin-bottom:10px">Sobre este bestiário</h3>
+      <p style="margin-top:0">Reescrita, por <b>TheFulgorah</b> (fevereiro de 2013), de uma tabela do <i>Digimon World 3 Official Perfect Guide</i> (VERSUS BOOKS, autor Chris McCubbin), cujos dados foram extraídos do código do jogo por David Ladyman e Melissa Tyler. Jogo: ${esc(m.game)}, ${esc(m.platform)}.</p>
+      <ul style="margin:0;padding-left:20px;display:grid;gap:4px">
+        <li><b>DeltaStrata</b>: informações sobre Cardmon (EXP/BIT, boosters, locais) e inimigos de pesca e árvores.</li>
+        <li><b>dexter313</b>: aproximações de EXP de subida de nível dos oito Digimon.</li>
+        <li><b>Rob01m</b>: pesquisa e explicação do DV EXP.</li>
+      </ul>
+      <p class="muted small" style="margin-bottom:0">O texto original lista a seção 9 (Level-up Approximations) no índice, mas ela não consta no arquivo recebido, então não está neste app.</p></div>
+    <h2 class="sub">Introdução (original)</h2><div class="card">${m.intro.map(p => `<p style="margin:0">${esc(p)}</p>`).join('')}</div>
+    <h2 class="sub">Histórico de versões</h2><div class="card"><div class="rows">${m.history.map(h => `<div class="row" style="padding:8px 0">${esc(h)}</div>`).join('')}</div></div>
+    <h2 class="sub">Pendências anotadas pelo autor</h2>
+    <details class="card"><summary style="cursor:pointer;font-weight:600">Ver lista “Things To Update” (inglês)</summary>${m.todo.map(t => `<div style="margin-top:14px"><div class="eyebrow">${esc(t.title)}</div>${t.items.map(i => `<div style="padding:3px 0">${esc(i)}</div>`).join('')}</div>`).join('')}</details>` };
+}
+
 function notFound() { return { html: `${head('Ops', 'Página não encontrada')}<a class="btn" href="#/">Voltar ao início</a>` }; }
 
 /* ---------- router ---------- */
@@ -416,6 +625,7 @@ function route() {
     case 'rookie': page = rookie(a); break;
     case 'digimon': page = a ? digimon(a) : digimonList(); break;
     case 'dnadv': page = dnadv(a); break;
+    case 'bestiary': page = bestiary(a, b); break;
     case 'exp': page = expPage(); break;
     case 'calc': page = calc(a, b); break;
     default: page = notFound();
@@ -426,7 +636,7 @@ function route() {
   $$('#links a').forEach(l => l.classList.toggle('on', l.dataset.r === section));
   window.scrollTo(0, 0);
   if (page.mount) page.mount();
-  document.title = (r ? ({ tree: 'Evoluções', rookies: 'Rookies', rookie: nameOf(a), digimon: a ? nameOf(a) : 'Digivoluídos', dnadv: 'DNA DV', exp: 'Tabela de EXP', calc: 'Calculadora' }[r] || 'DW3') + ' — ' : '') + 'Digimon World 3';
+  document.title = (r ? ({ tree: 'Evoluções', rookies: 'Rookies', rookie: nameOf(a), digimon: a ? nameOf(a) : 'Digivoluídos', dnadv: 'DNA DV', bestiary: 'Bestiário', exp: 'Tabela de EXP', calc: 'Calculadora' }[r] || 'DW3') + ' — ' : '') + 'Digimon World 3';
 }
 $('#theme').onclick = () => {
   const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';

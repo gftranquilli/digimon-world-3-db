@@ -223,3 +223,21 @@ tbody tr.mark td.hl{background:color-mix(in srgb,var(--accent) 20%,var(--card))}
   .stat-inputs{grid-template-columns:repeat(2,1fr)}
   .card{padding:18px}
 }
+
+/* GATE */
+html.locked .nav,html.locked .foot,html.locked #app{display:none}
+html:not(.locked) #gate{display:none}
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.gate-card{width:100%;max-width:340px;background:var(--card);border-radius:28px;box-shadow:var(--shadow);padding:36px 28px 28px;text-align:center;display:flex;flex-direction:column;gap:14px}
+.gate-card h1{font-size:26px;letter-spacing:-.03em}
+.gate-card p{margin:0;color:var(--muted);font-size:15px}
+.gate-icon{width:64px;height:64px;border-radius:20px;background:var(--accent-soft);color:var(--accent);margin:0 auto 4px;display:flex;align-items:center;justify-content:center}
+.gate-icon svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gate-card input[type=password]{text-align:center;font-size:17px;padding:12px 14px}
+.gate-rem{display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+.gate-rem input{width:auto}
+.gate-card .btn{justify-content:center;padding:12px 18px}
+.gate-card .btn:disabled{opacity:.6;cursor:wait}
+.gate-msg{min-height:20px;font-size:14px;color:var(--warn)}
+.gate-card.shake{animation:shake .35s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}

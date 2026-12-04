@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Digimon World 3 — Database</title>
 <script>try{var t=localStorage.getItem('dw3.theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.setAttribute('data-theme','dark');else document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -17,6 +17,7 @@
       <a href="#/rookies" data-r="rookie">Rookies</a>
       <a href="#/digimon" data-r="digimon">Digivoluídos</a>
       <a href="#/dnadv" data-r="dnadv">DNA DV</a>
+      <a href="#/bestiary" data-r="bestiary">Bestiário</a>
       <a href="#/exp" data-r="exp">EXP</a>
       <a href="#/calc" data-r="calc">Calculadora</a>
     </nav>
@@ -26,11 +27,22 @@
     </button>
   </div>
 </header>
+<main id="gate" class="gate">
+  <form id="gate-form" class="gate-card" autocomplete="off">
+    <div class="gate-icon"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></div>
+    <h1>Digimon World 3</h1>
+    <p>Projeto pessoal. Digite a senha para entrar.</p>
+    <input id="gate-pw" type="password" placeholder="Senha" aria-label="Senha" autocomplete="current-password">
+    <label class="gate-rem"><input id="gate-remember" type="checkbox"> Lembrar neste aparelho</label>
+    <button id="gate-btn" class="btn" type="submit">Entrar</button>
+    <div id="gate-msg" class="gate-msg" role="alert"></div>
+  </form>
+</main>
 <main id="app" class="app" tabindex="-1"></main>
 <footer class="foot">
   Dados: “Digimon World 3 Digivolution Guide” v1.0 (Icevenant, GameFAQs). Imagens: digimon.net/reference_en. Projeto de fã, sem fins comerciais.
 </footer>
-<script src="data.js"></script>
-<script src="app.js?v=3"></script>
+<script src="payload.js?v=1"></script>
+<script src="gate.js?v=1"></script>
 </body>
 </html>

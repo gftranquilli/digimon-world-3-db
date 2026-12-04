@@ -1,10 +1,15 @@
-# Publicar apenas o app estático
+# Publicar apenas o app estático. Os dados em texto puro (data.js, bestiary.js) e os textos-fonte NÃO sobem:
+# o site publica só payload.js, que é cifrado.
 *
 !.gitignore
 !README.md
 !index.html
 !styles.css
 !app.js
-!data.js
+!gate.js
+!payload.js
 !images/
 !images/*.jpg
+!images/*.svg
+!images/bestiary/
+!images/bestiary/*.jpg
