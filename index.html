@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Digimon World 3 — Database</title>
+<script>try{var t=localStorage.getItem('dw3.theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.setAttribute('data-theme','dark');else document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body>
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#/"><span class="brand-dot"></span>Digimon World 3</a>
+    <nav class="links" id="links">
+      <a href="#/tree" data-r="tree">Evoluções</a>
+      <a href="#/rookies" data-r="rookie">Rookies</a>
+      <a href="#/digimon" data-r="digimon">Digivoluídos</a>
+      <a href="#/dnadv" data-r="dnadv">DNA DV</a>
+      <a href="#/exp" data-r="exp">EXP</a>
+      <a href="#/calc" data-r="calc">Calculadora</a>
+    </nav>
+    <button class="theme" id="theme" type="button" aria-label="Alternar modo claro/escuro" title="Alternar modo claro/escuro">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="app" class="app" tabindex="-1"></main>
+<footer class="foot">
+  Dados: “Digimon World 3 Digivolution Guide” v1.0 (Icevenant, GameFAQs). Imagens: digimon.net/reference_en. Projeto de fã, sem fins comerciais.
+</footer>
+<script src="data.js"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>
